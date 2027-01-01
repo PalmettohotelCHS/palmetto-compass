@@ -1,3 +1,7 @@
+
+index.html
+
+100%
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1621,7 +1625,7 @@
       <button class="filter-btn" data-category="dining">Sip &amp; Savor</button>
       <button class="filter-btn" data-category="shopping">Boutiques &amp; Shopping</button>
       <button class="filter-btn" data-category="staff">Staff Picks</button>
-      <button class="filter-btn" data-category="guests">Guest Discoveries</button>
+      <button class="filter-btn" data-category="guests">Guest Favorites</button>
       <button class="filter-btn" data-category="services">Services &amp; Essentials</button>
       <a class="filter-btn filter-btn-events" href="events.html" title="View The Lowcountry Scene: Events + Culture">Events Guide</a>
       <button type="button" class="filter-btn filter-btn-suggest" id="openSuggestBtn" onclick="openSuggestModal()">+ Share a Suggestion</button>
@@ -1697,12 +1701,12 @@
   </div>
 
 
-  <!-- In-App Guest Discovery Suggestion Modal -->
+  <!-- In-App Guest Favorite Suggestion Modal -->
   <div class="modal-backdrop" id="suggestModal">
     <div class="modal-box" style="max-width: 480px;">
       <button type="button" class="modal-close" onclick="closeSuggestModal()">&times;</button>
-      <div class="modal-subtitle">The Palmetto Hotel &bull; Guest Discoveries</div>
-      <div class="modal-title" style="font-family:'Cinzel', Georgia, serif; font-size:1.35rem; color:#2D3A2E; margin-bottom:4px;">Share a Discovery</div>
+      <div class="modal-subtitle">The Palmetto Hotel &bull; Guest Favorites</div>
+      <div class="modal-title" style="font-family:'Cinzel', Georgia, serif; font-size:1.35rem; color:#2D3A2E; margin-bottom:4px;">Share a Favorite</div>
       <p style="font-size:0.82rem; color:#6B7280; margin-bottom:14px; line-height:1.4;">
         Discovered an exceptional neighborhood gem, dish, or cocktail during your Charleston stay? Share it with future guests!
       </p>
@@ -1736,7 +1740,7 @@
               <option value="Boutiques &amp; Shopping">Boutiques &amp; Shopping</option>
               <option value="Landmarks &amp; History">Landmarks &amp; History</option>
               <option value="Beaches &amp; Coastal">Beaches &amp; Coastal</option>
-              <option value="Guest Discoveries">Guest Discoveries (Hidden Gem)</option>
+              <option value="Guest Favorites">Guest Favorites (Hidden Gem)</option>
             </select>
           </div>
         </div>
@@ -1765,7 +1769,7 @@
 
         <!-- Submit Button -->
         <button type="submit" id="suggestSubmitBtn" style="width:100%; background:#2D3A2E; color:#FFFFFF; border:none; padding:12px; border-radius:8px; font-size:0.84rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; transition:all 0.2s ease; box-shadow:0 4px 12px rgba(45, 58, 46, 0.25);">
-          <span>Submit Discovery</span>
+          <span>Submit Favorite</span>
         </button>
       </form>
 
@@ -1774,7 +1778,7 @@
         <div style="width:52px; height:52px; border-radius:50%; background:#E8F5E9; color:#2E7D32; display:flex; align-items:center; justify-content:center; margin:0 auto 12px; font-size:1.8rem; font-weight:bold;">✓</div>
         <div style="font-family:'Cinzel', Georgia, serif; font-size:1.25rem; font-weight:700; color:#2D3A2E; margin-bottom:6px;">Thank You for Sharing!</div>
         <p style="font-size:0.84rem; color:#4B5563; line-height:1.5; margin-bottom:16px;">
-          Your Charleston discovery has been submitted to The Palmetto concierge team for review.<br><br>We look forward to featuring your recommendation on <strong>The Palmetto Compass</strong>!
+          Your Charleston favorite has been submitted to The Palmetto concierge team for review.<br><br>We look forward to featuring your recommendation on <strong>The Palmetto Compass</strong>!
         </p>
         <button type="button" onclick="closeSuggestModal()" style="background:#2D3A2E; color:#FFF; border:none; padding:10px 20px; border-radius:8px; font-size:0.82rem; font-weight:700; text-transform:uppercase; cursor:pointer;">
           Return to Compass
@@ -2112,7 +2116,7 @@
     const markersByName = new Map();
 
 
-    // In-App Guest Discovery Suggestion Modal Functions
+    // In-App Guest Favorite Suggestion Modal Functions
     window.openSuggestModal = function() {
       // Reset form view
       document.getElementById('suggestForm').style.display = 'block';
@@ -2122,7 +2126,7 @@
 
       const btn = document.getElementById('suggestSubmitBtn');
       btn.disabled = false;
-      btn.innerHTML = '<span>Submit Discovery</span>';
+      btn.innerHTML = '<span>Submit Favorite</span>';
 
       document.getElementById('suggestModal').classList.add('active');
     };
@@ -2185,7 +2189,7 @@
       e.preventDefault();
       const btn = document.getElementById('suggestSubmitBtn');
       btn.disabled = true;
-      btn.innerHTML = '<span>Submitting Discovery...</span>';
+      btn.innerHTML = '<span>Submitting Favorite...</span>';
 
       const payload = {
         action: 'submitGuestRecommendation',
@@ -2642,7 +2646,7 @@ function openPlaceCard(item) {
         listModalTitle.textContent = 'Palmetto Team Insider Favorites';
         listModalSubtitle.textContent = 'Personal go-to spots hand-picked by your front desk and concierge team';
       } else if (currentCategoryTag === 'guests') {
-        listModalBadge.textContent = 'Guest Discoveries';
+        listModalBadge.textContent = 'Guest Favorites';
         listModalTitle.textContent = 'Fellow Traveler Recommendations';
         listModalSubtitle.textContent = 'Favorite memories and hidden finds shared by past Palmetto guests';
       } else if (currentCategoryTag === 'services') {
@@ -3158,7 +3162,7 @@ function openPlaceCard(item) {
       } else if (isGuest) {
         pinType = 'guests';
         categoryTag = 'guests';
-        catDisplay = 'Guest Discovery';
+        catDisplay = 'Guest Favorite';
       } else if (isShop) {
         pinType = 'shopping';
         categoryTag = 'shopping';
@@ -4459,3 +4463,4 @@ function openPlaceCard(item) {
     }</script>
 </body>
 </html>
+Displaying index.html.
