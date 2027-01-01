@@ -3119,8 +3119,12 @@ function openPlaceCard(item) {
         if (menuUrl) {
           html += '<div class="card-actions-row">';
           if (menuUrl) {
-            html += '  <a class="card-action-btn card-menu-btn" href="' + menuUrl + '" target="_blank" rel="noopener" title="View official menu">';
-            html += '    <span>View Menu</span>';
+            const lowerMenuUrl = (menuUrl || '').toLowerCase();
+            const isMenuLink = isDining && !(item.categoryTags && item.categoryTags.includes('shopping') && !/menu/i.test(lowerMenuUrl));
+            const actionLabel = isMenuLink ? 'View Menu' : 'Website';
+            const actionTitle = isMenuLink ? 'View official menu' : 'Visit official website';
+            html += '  <a class="card-action-btn card-menu-btn" href="' + menuUrl + '" target="_blank" rel="noopener" title="' + actionTitle + '">';
+            html += '    <span>' + actionLabel + '</span>';
             html += '  </a>';
           }
           html += '  <a class="card-action-btn card-directions-btn" href="https://www.google.com/maps/search/?api=1&query=' + query + '" target="_blank" rel="noopener" title="Get directions in Google Maps">';
@@ -3263,8 +3267,9 @@ function openPlaceCard(item) {
       function hasTerm(txt, terms) {
         return terms.some(t => txt.includes(t));
       }
-      const isDining = !isService && !isBeach && !isLandmark && (/\b(dining|seafood|bistro|bakery|coffee|pub|cocktail|ice cream|bbq|cantina|tavern|cafe|bar|bars|foodie|restaurant|eatery|sip|savor|drink|wine)\b/i.test(combinedText));
-      const isShop = !isService && hasTerm(combinedText, ['shopping', 'boutique', 'curated retail', 'jewelry', 'clothing', 'art gallery', 'antique shop', 'souvenir', 'gift shop', 'keepsake']);
+      const isShop = !isService && hasTerm(combinedText, ['shopping', 'boutique', 'curated retail', 'jewelry', 'clothing', 'leather boots', 'boots', 'apparel', 'art gallery', 'antique shop', 'souvenir', 'gift shop', 'keepsake', 'while you shop', 'retail', 'freebird', 'rebellion roads', 'snaffle bit', 'the peacock', 'maris de hart', 'lowcountry artists gallery']);
+      const isStrongRestaurant = /\b(restaurant|seafood|bistro|bakery|coffee|pub|ice cream|bbq|smokehouse|cantina|tavern|cafe|eatery|sip and savor|dining|raw bar|brunch|steakhouse|oyster|dessert bar)\b/i.test(combinedText);
+      const isDining = !isService && !isBeach && !isLandmark && (isStrongRestaurant || (!isShop && /\b(cocktail|bar|bars|foodie|sip|savor|drink|wine)\b/i.test(combinedText)));
 
       // Build Category Tags
       const categoryTags = new Set();
