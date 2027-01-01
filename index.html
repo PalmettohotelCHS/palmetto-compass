@@ -3035,7 +3035,7 @@ function openPlaceCard(item) {
                           (rawBookingTrim.length > 3 && !noPerkValues.has(rawBookingTrim.toLowerCase()) && (data.sheetType === 'keys' || rawBookingTrim.toLowerCase().includes('room key'))) ||
                           (rawTip && (rawTip.toLowerCase().includes('room key') || rawTip.toLowerCase().includes('% off') || rawTip.toLowerCase().includes('free ')));
 
-      const isKeys = !isService && (
+      const isKeys = !isService && !data.forceNoKeys && (
                      (data.isDefault === true && data.isKeys === true) ||
                      (hasRealPerk && ((data.isKeys === true) || (data.sheetType === 'keys') || catLower.includes('keys to charleston') || (rawPerk && rawPerk.toLowerCase().includes('room key')) || (rawBooking && rawBooking.toLowerCase().includes('room key'))))
                      );
@@ -4379,6 +4379,66 @@ function openPlaceCard(item) {
           }
         }
 
+        function removeMarkerByName(rawName) {
+          if (!rawName) return;
+          const low = rawName.toLowerCase().trim();
+          const norm = normalizePlaceName(rawName);
+          const toDrop = [];
+          allMarkers.forEach(m => {
+            if (!m || !m.name) return;
+            const mLow = m.name.toLowerCase().trim();
+            const mNorm = normalizePlaceName(m.name);
+            if (mLow === low || (norm && mNorm === norm)) {
+              toDrop.push(m);
+            }
+          });
+          toDrop.forEach(m => {
+            if (m.marker) m.marker.remove();
+            const idx = allMarkers.indexOf(m);
+            if (idx !== -1) allMarkers.splice(idx, 1);
+            markersByName.delete(m.name.toLowerCase().trim());
+            markersByName.delete(normalizePlaceName(m.name));
+          });
+        }
+
+        function stripKeysPerkFromTip(tipText) {
+          if (!tipText) return '';
+          const parts = tipText.split(/(?<=[.!?])\s+/);
+          const perkRe = /\b(room key|key card|keys to charleston|complimentary|free dessert|free oyster|%\s*off|discount|perk|show room key|show your palmetto|with minimum purchase|with purchase|with entr[eé]e)\b/i;
+          const kept = parts.filter(s => s && !perkRe.test(s));
+          return kept.join(' ').trim();
+        }
+
+        function buildGeneralRecommendationRow(row) {
+          const tipKey = row['The Insider Tip / Photo Advice / Best Time to Visit'] !== undefined
+            ? 'The Insider Tip / Photo Advice / Best Time to Visit'
+            : (row['The Insider Tip'] !== undefined ? 'The Insider Tip' : 'tip');
+          const origTip = (row[tipKey] || row['The Insider Tip'] || row.tip || '').toString();
+          const cleanTip = stripKeysPerkFromTip(origTip);
+          const combined = ((row['Best Suited For'] || '') + ' ' + (row['Category'] || '') + ' ' + cleanTip + ' ' + (row['Place / Landmark / Tour Name'] || '')).toLowerCase();
+          const isShopHint = /shopping|boutique|retail|jewelry|clothing|art gallery|antique|gift shop|souvenir/.test(combined);
+          const copy = Object.assign({}, row);
+          copy.sheetType = 'general';
+          copy.isKeys = false;
+          copy.isDefault = false;
+          copy.forceNoKeys = true;
+          copy.perk = '';
+          copy.booking = '';
+          copy['Exclusive Perk'] = '';
+          copy['Exclusive Perk / Booking Requirements'] = '';
+          copy['Ticket & Booking Requirements'] = '';
+          copy['Category'] = isShopHint ? 'Boutiques & Shopping' : 'Sip and Savor';
+          copy.category = copy['Category'];
+          if (cleanTip) {
+            copy[tipKey] = cleanTip;
+            copy.tip = cleanTip;
+          } else {
+            copy[tipKey] = 'Recommended Charleston spot by The Palmetto Hotel concierge team.';
+            copy.tip = copy[tipKey];
+          }
+          return copy;
+        }
+
         function syncSheet(url, sheetType) {
           Papa.parse(url, {
             download: true,
@@ -4394,14 +4454,26 @@ function openPlaceCard(item) {
 
               res.data.forEach(row => {
                 const st = (row['Approved?'] || row['Approved'] || row['Status'] || row['Status / Approval'] || row['Concierge Status'] || '').toString().toLowerCase().trim();
-                // Strictly filter out any entries marked as denied, rejected, or pending review/approval
-                if (st.includes('denied') || st.includes('reject') || st.includes('remove') || st.includes('hide') || st.includes('delete') || st === 'no' || st.includes('pending') || st.includes('review') || st.includes('hold')) {
+                const name = row['Place / Landmark / Tour Name'] || row['Place / Landmark / Spot Name'] || row['Place Name'] || row['Establishment Name'];
+                const isRecommendOnly = (sheetType === 'keys') && (
+                  st.includes('recommend') ||
+                  st.includes('general') ||
+                  st.includes('no perk') ||
+                  st.includes('uncommitted') ||
+                  st.includes('pending')
+                );
+                const isHidden = st.includes('denied') || st.includes('reject') || st.includes('remove') || st.includes('hide') || st.includes('delete') || st === 'no' || st.includes('hold') || (!isRecommendOnly && (st.includes('pending') || st.includes('review')));
+
+                // Explicitly hide entries marked Hide/Denied/No (even if hardcoded in DEFAULT_DATA)
+                if (isHidden) {
+                  if (name && name.trim().length > 1) {
+                    removeMarkerByName(name);
+                  }
                   return;
                 }
 
                 const lat = parseFloat(row['Latitude']);
                 const lng = parseFloat(row['Longitude']);
-                const name = row['Place / Landmark / Tour Name'] || row['Place / Landmark / Spot Name'] || row['Place Name'] || row['Establishment Name'];
                 const address = row['Full Street Address or Location Point'] || row['Address'] || row['Street Address'] || '';
                 
                 if (name && name.trim().length > 1) {
@@ -4409,14 +4481,24 @@ function openPlaceCard(item) {
                   liveValidKeys.add(normalizePlaceName(name));
                 }
 
-                row.sheetType = sheetType;
-                if (sheetType === 'keys') row.isKeys = true;
-                if (sheetType === 'landmarks') row.isLandmark = true;
-                if (sheetType === 'staff') row.isStaff = true;
-                if (sheetType === 'guests') row.isGuest = true;
+                // Uncommitted Keys partner: remove Keys pin + perk and show in general category only
+                let targetRow = row;
+                if (isRecommendOnly) {
+                  if (name && name.trim().length > 1) {
+                    removeMarkerByName(name);
+                  }
+                  targetRow = buildGeneralRecommendationRow(row);
+                } else {
+                  row.sheetType = sheetType;
+                  if (sheetType === 'keys') row.isKeys = true;
+                  if (sheetType === 'landmarks') row.isLandmark = true;
+                  if (sheetType === 'staff') row.isStaff = true;
+                  if (sheetType === 'guests') row.isGuest = true;
+                  if (sheetType === 'services') row.isService = true;
+                }
 
                 if (!isNaN(lat) && !isNaN(lng) && name) {
-                  createMarker(row);
+                  createMarker(targetRow);
                 } else if (name && (address || sheetType === 'guests')) {
                   const queryLoc = (address && address.length > 3) ? address : name;
                   const geoUrl = 'https://api.mapbox.com/geocoding/v5/mapbox.places/' + encodeURIComponent(queryLoc + ', Charleston, SC') + '.json?access_token=' + MAPBOX_TOKEN + '&limit=1';
@@ -4425,15 +4507,17 @@ function openPlaceCard(item) {
                     .then(geoData => {
                       if (geoData && geoData.features && geoData.features.length > 0) {
                         const [geoLng, geoLat] = geoData.features[0].center;
-                        row.Latitude = geoLat;
-                        row.Longitude = geoLng;
-                        row.sheetType = sheetType;
-                        if (sheetType === 'keys') row.isKeys = true;
-                        if (sheetType === 'landmarks') row.isLandmark = true;
-                        if (sheetType === 'staff') row.isStaff = true;
-                        if (sheetType === 'guests') row.isGuest = true;
-                        if (sheetType === 'services') row.isService = true;
-                        createMarker(row);
+                        targetRow.Latitude = geoLat;
+                        targetRow.Longitude = geoLng;
+                        if (!isRecommendOnly) {
+                          targetRow.sheetType = sheetType;
+                          if (sheetType === 'keys') targetRow.isKeys = true;
+                          if (sheetType === 'landmarks') targetRow.isLandmark = true;
+                          if (sheetType === 'staff') targetRow.isStaff = true;
+                          if (sheetType === 'guests') targetRow.isGuest = true;
+                          if (sheetType === 'services') targetRow.isService = true;
+                        }
+                        createMarker(targetRow);
                       }
                     })
                     .catch(() => {});
