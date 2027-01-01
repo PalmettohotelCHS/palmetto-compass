@@ -691,6 +691,98 @@
       box-shadow: 0 2px 6px rgba(0,0,0,0.08);
     }
 
+    .hero-carousel {
+      position: relative;
+      margin-bottom: 12px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid #E5E0D5;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+      background: #1B221C;
+    }
+    .hero-carousel-slide {
+      display: none;
+    }
+    .hero-carousel-slide.active {
+      display: block;
+    }
+    .hero-carousel .card-photo-wrap {
+      margin-bottom: 0;
+    }
+    .hero-carousel .card-photo {
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      max-height: 195px;
+      width: 100%;
+      object-fit: cover;
+    }
+    .hero-carousel-btn {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.45);
+      background: rgba(27,34,28,0.68);
+      color: #F3E5AB;
+      font-size: 1.05rem;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      z-index: 3;
+      transition: background 0.18s ease, transform 0.18s ease;
+    }
+    .hero-carousel-btn:hover {
+      background: rgba(27,34,28,0.92);
+    }
+    .hero-carousel-prev { left: 8px; }
+    .hero-carousel-next { right: 8px; }
+    .hero-carousel-counter {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: rgba(27,34,28,0.72);
+      color: #FFFFFF;
+      font-size: 0.68rem;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 10px;
+      letter-spacing: 0.3px;
+      z-index: 3;
+    }
+    .hero-carousel-dots {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      z-index: 3;
+      background: rgba(27,34,28,0.38);
+      padding: 4px 8px;
+      border-radius: 10px;
+    }
+    .hero-carousel-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      border: none;
+      padding: 0;
+      background: rgba(255,255,255,0.52);
+      cursor: pointer;
+      transition: background 0.18s ease, transform 0.18s ease;
+    }
+    .hero-carousel-dot.active {
+      background: #F3E5AB;
+      transform: scale(1.2);
+    }
+
     .card-actions-row {
       display: flex;
       align-items: stretch;
@@ -2254,6 +2346,74 @@
       return '';
     }
 
+    function parseMediaUrls(raw) {
+      if (!raw) return [];
+      const arr = Array.isArray(raw) ? raw : [raw];
+      const out = [];
+      const seen = new Set();
+      arr.forEach(entry => {
+        if (!entry) return;
+        const parts = String(entry).split(/[\n,;|]+/);
+        parts.forEach(p => {
+          const u = p.trim();
+          if (!u || !/^https?:\/\//i.test(u)) return;
+          const dId = getDriveFileId(u);
+          const key = dId ? ('drive:' + dId) : u.toLowerCase();
+          if (!seen.has(key)) {
+            seen.add(key);
+            out.push(u);
+          }
+        });
+      });
+      return out;
+    }
+
+    function buildHeroCarouselHtml(urls, cleanTitle, isBeach) {
+      if (!urls || urls.length === 0) return '';
+      if (urls.length === 1) {
+        return buildCardMediaHtml(urls[0], cleanTitle, isBeach);
+      }
+      let h = '<div class="hero-carousel" data-index="0">';
+      h += '  <div class="hero-carousel-track">';
+      urls.forEach((u, idx) => {
+        h += '    <div class="hero-carousel-slide' + (idx === 0 ? ' active' : '') + '">';
+        h += '      ' + buildCardMediaHtml(u, cleanTitle, isBeach);
+        h += '    </div>';
+      });
+      h += '  </div>';
+      h += '  <span class="hero-carousel-counter">1 / ' + urls.length + '</span>';
+      h += '  <button type="button" class="hero-carousel-btn hero-carousel-prev" onclick="window.heroCarouselNav(this, -1)" aria-label="Previous image">&lsaquo;</button>';
+      h += '  <button type="button" class="hero-carousel-btn hero-carousel-next" onclick="window.heroCarouselNav(this, 1)" aria-label="Next image">&rsaquo;</button>';
+      h += '  <div class="hero-carousel-dots">';
+      urls.forEach((_, idx) => {
+        h += '    <button type="button" class="hero-carousel-dot' + (idx === 0 ? ' active' : '') + '" onclick="window.heroCarouselGo(this, ' + idx + ')" aria-label="Image ' + (idx + 1) + '"></button>';
+      });
+      h += '  </div>';
+      h += '</div>';
+      return h;
+    }
+
+    window.heroCarouselGo = function(btn, targetIdx) {
+      const wrap = btn.closest('.hero-carousel');
+      if (!wrap) return;
+      const slides = wrap.querySelectorAll('.hero-carousel-slide');
+      if (!slides.length) return;
+      const idx = ((targetIdx % slides.length) + slides.length) % slides.length;
+      wrap.setAttribute('data-index', String(idx));
+      slides.forEach((sl, i) => sl.classList.toggle('active', i === idx));
+      const dots = wrap.querySelectorAll('.hero-carousel-dot');
+      dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+      const counter = wrap.querySelector('.hero-carousel-counter');
+      if (counter) counter.textContent = (idx + 1) + ' / ' + slides.length;
+    };
+
+    window.heroCarouselNav = function(btn, delta) {
+      const wrap = btn.closest('.hero-carousel');
+      if (!wrap) return;
+      const cur = parseInt(wrap.getAttribute('data-index') || '0', 10);
+      window.heroCarouselGo(btn, cur + delta);
+    };
+
     function buildCardMediaHtml(url, cleanTitle, isBeach) {
       if (!url) return '';
       const safeTitle = cleanTitle.replace(/"/g, '&quot;');
@@ -2759,6 +2919,21 @@ function openPlaceCard(item) {
 
       html += '<div class="card-divider"></div>';
 
+      // Hero brand image / carousel (always renders even if no separate insider tip)
+      const isBeachCard = item.isBeach || (categoryTag === 'beaches') || (item.categoryTags && item.categoryTags.includes('beaches'));
+      const heroPhotos = parseMediaUrls([
+        ...(Array.isArray(item.photos) ? item.photos : []),
+        item.photo || '',
+        ...(suggestions || []).map(s => (s && s.photo) ? s.photo : '')
+      ]);
+      const heroPhotoKeys = new Set(heroPhotos.map(u => {
+        const dId = getDriveFileId(u);
+        return dId ? ('drive:' + dId) : u.toLowerCase();
+      }));
+      if (heroPhotos.length > 0) {
+        html += buildHeroCarouselHtml(heroPhotos, cleanTitle, isBeachCard);
+      }
+
       // -------------------------------------------------------------
       // 1. DEDICATED KEYS TO CHARLESTON PERK (Always fixed prominently)
       // -------------------------------------------------------------
@@ -2822,10 +2997,13 @@ function openPlaceCard(item) {
           html += '        <div class="card-box-header">Local Insider Tip</div>';
           html += '        <div class="card-box-body">' + escapeHtml(s.tip) + '</div>';
           html += '      </div>';
-          if (s.photo) {
-            const isBeachCard = item.isBeach || (categoryTag === 'beaches') || (item.categoryTags && item.categoryTags.includes('beaches'));
-            html += '      ' + buildCardMediaHtml(s.photo, cleanTitle, isBeachCard);
-          }
+          const extraTipPhotos1 = parseMediaUrls(s.photo).filter(u => {
+            const dId = getDriveFileId(u);
+            return !heroPhotoKeys.has(dId ? ('drive:' + dId) : u.toLowerCase());
+          });
+          extraTipPhotos1.forEach(u => {
+            html += '      ' + buildCardMediaHtml(u, cleanTitle, isBeachCard);
+          });
           html += '    </div>';
         });
         html += '  </div>';
@@ -2844,10 +3022,13 @@ function openPlaceCard(item) {
         html += '  <div class="card-box-header">Local Insider Tip</div>';
         html += '  <div class="card-box-body">' + escapeHtml(s.tip) + '</div>';
         html += '</div>';
-        if (s.photo) {
-          const isBeachCard = item.isBeach || (categoryTag === 'beaches') || (item.categoryTags && item.categoryTags.includes('beaches'));
-          html += buildCardMediaHtml(s.photo, cleanTitle, isBeachCard);
-        }
+        const extraTipPhotos2 = parseMediaUrls(s.photo).filter(u => {
+          const dId = getDriveFileId(u);
+          return !heroPhotoKeys.has(dId ? ('drive:' + dId) : u.toLowerCase());
+        });
+        extraTipPhotos2.forEach(u => {
+          html += buildCardMediaHtml(u, cleanTitle, isBeachCard);
+        });
       }
 
       // -------------------------------------------------------------
@@ -3287,6 +3468,13 @@ function openPlaceCard(item) {
         } else if (photo && existing.suggestions.length > 0 && !existing.suggestions[0].photo) {
           existing.suggestions[0].photo = photo;
         }
+        if (photo) {
+          const incomingPhotos = parseMediaUrls(photo);
+          existing.photos = parseMediaUrls([...(Array.isArray(existing.photos) ? existing.photos : (existing.photo ? [existing.photo] : [])), ...incomingPhotos]);
+          if (!existing.photo && existing.photos.length > 0) {
+            existing.photo = existing.photos[0];
+          }
+        }
         if (menu && !existing.menu) {
           existing.menu = menu;
         }
@@ -3329,6 +3517,8 @@ function openPlaceCard(item) {
         isBeach: isBeach,
         isBeach: isBeach,
         isDining: isDining,
+        photo: photo,
+        photos: parseMediaUrls(photo),
         menu: menu,
         reservation: reservation,
         isDefault: data.isDefault || false,
